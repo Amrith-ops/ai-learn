@@ -21,7 +21,7 @@ from udemy_learn.agent_loop.tool_executor import (
     parse_planner_response_tool_res,
     tool_discovery,
 )
-from udemy_learn.mcp_client.client import connect
+from udemy_learn.utils.mcp_registry import MCPRegistry
 from udemy_learn.utils.tool_selection_parser import parse_tool_selection
 
 DEFAULT_MAX_STEPS = 5
@@ -57,8 +57,8 @@ async def agent_loop_run_workflow(
     """Plan, execute, and observe tool calls until the planner returns an answer."""
     agent_state = create_agent_state(user_input, max_steps)
 
-    async with connect() as mcp_session:
-        tools = await tool_discovery(mcp_session)
+    async with MCPRegistry().connect() as mcp_registry:
+        tools = await tool_discovery(mcp_registry)
         while not agent_state.finished:
             response = await fetch_next_action_recommendation_planner(
                 tools,
@@ -79,7 +79,7 @@ async def agent_loop_run_workflow(
             executed_name, _, result = await parse_planner_response_tool_res(
                 response,
                 tools,
-                mcp_session,
+                mcp_registry,
             )
             observation = format_planner_tool_result(result, executed_name)
             update_observations(agent_state, action, observation)

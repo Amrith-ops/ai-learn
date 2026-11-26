@@ -13,7 +13,6 @@ from udemy_learn.advanced_agent.tool_executor import (
     execute_and_parse_tool_response,
     tool_discovery,
 )
-from udemy_learn.mcp_client.client import connect
 from udemy_learn.utils.state import (
     AgentState,
     create_agent_state,
@@ -24,6 +23,7 @@ from udemy_learn.utils.state import (
     update_observations,
     add_memory_from_db,
 )
+from udemy_learn.utils.mcp_registry import MCPRegistry
 from udemy_learn.sql_persistence.sqllitedb import pick_high_similar_records,save_new_responses  
 
 TASK_SEPARATOR = "=" * 72
@@ -69,8 +69,8 @@ async def run_advanced_agent_loop(
         print("No tasks were created.")
     print(TASK_SEPARATOR)
 
-    async with connect() as mcp_session:
-        tool_list = await tool_discovery(mcp_session)
+    async with MCPRegistry().connect() as mcp_registry:
+        tool_list = await tool_discovery(mcp_registry)
         logged_task: str | None = None
         while get_pending_tasks(agent_state):
             """based on pending task, observations, actions input given planner agent gives 
@@ -125,7 +125,7 @@ async def run_advanced_agent_loop(
 
             try:
                 observation = await execute_and_parse_tool_response(
-                    mcp_session,
+                    mcp_registry,
                     tool_name,
                     arguments,
                 )

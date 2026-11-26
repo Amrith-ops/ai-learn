@@ -116,6 +116,20 @@ class PlannerAgentResponseParserTests(unittest.TestCase):
             "Use the weather tool to retrieve conditions.",
         )
 
+    def test_defaults_omitted_arguments_to_an_empty_object(self) -> None:
+        response = json.dumps(
+            {
+                "task": "Get the weather",
+                "tool_name": "get_weather",
+                "task_state": "pending",
+                "reason": "",
+            }
+        )
+
+        decision = parse_planner_agent_response(response, self.tools, self.state)
+
+        self.assertEqual(decision["arguments"], {})
+
     def test_ignores_unrecognized_extra_fields(self) -> None:
         decision = self.parse(confidence=0.9)
 

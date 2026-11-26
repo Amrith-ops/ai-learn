@@ -68,7 +68,8 @@ def advanced_agent_planner_prompt(
     Do not mark a failed task completed or imply the overall request was fully
     completed; ensure the final answer discloses failed tasks and their reasons.
 
-    Return only one valid JSON object with exactly these keys:
+    Return only one valid JSON object with exactly these keys. Never omit
+    "arguments"; use an empty object when the selected tool needs no inputs:
     For a tool action:
     {{"task": "exact pending task text", "tool_name": "exact_tool_name", "arguments": {{}}, "task_state": "pending", "reason": ""}}
     The reason for a pending tool action may be empty or briefly explain why
@@ -109,7 +110,7 @@ def parse_planner_agent_response(
     except json.JSONDecodeError as error:
         raise ValueError("Planner response must be valid JSON.") from error
 
-    required_keys = {"task", "tool_name", "arguments", "task_state", "reason"}
+    required_keys = {"task", "tool_name", "task_state", "reason"}
     if not isinstance(decision, dict):
         raise ValueError("Planner response must be a JSON object.")
     missing_keys = required_keys.difference(decision)
@@ -120,7 +121,7 @@ def parse_planner_agent_response(
 
     task = decision["task"]
     tool_name = decision["tool_name"]
-    arguments = decision["arguments"]
+    arguments = decision.get("arguments", {})
     task_state = decision["task_state"]
     reason = decision["reason"]
 

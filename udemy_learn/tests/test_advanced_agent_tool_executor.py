@@ -11,6 +11,7 @@ from udemy_learn.advanced_agent.tool_executor import (
     execute_tool_with_retry,
     parse_tool_response,
 )
+from udemy_learn.utils.mcp_registry import MCPRegistry
 
 
 class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
@@ -20,9 +21,11 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
             isError=False,
         )
         timeout = McpError(ErrorData(code=408, message="Request timed out"))
+        registry = MCPRegistry(servers=())
         with (
-            patch(
-                "udemy_learn.advanced_agent.tool_executor.execute_tool",
+            patch.object(
+                registry,
+                "call_tool",
                 new_callable=AsyncMock,
                 side_effect=[timeout, timeout, result],
             ) as execute,
@@ -32,7 +35,7 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
             ) as sleep,
         ):
             response = await execute_and_parse_tool_response(
-                object(),
+                registry,
                 "get_weather",
                 {"city": "Paris"},
             )
@@ -43,13 +46,15 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_does_not_retry_non_transient_mcp_errors(self) -> None:
         error = McpError(ErrorData(code=-32602, message="Invalid arguments"))
-        with patch(
-            "udemy_learn.advanced_agent.tool_executor.execute_tool",
+        registry = MCPRegistry(servers=())
+        with patch.object(
+            registry,
+            "call_tool",
             new_callable=AsyncMock,
             side_effect=error,
         ) as execute:
             with self.assertRaises(ToolExecutionError) as raised:
-                await execute_tool_with_retry(object(), "get_weather", {})
+                await execute_tool_with_retry(registry, "get_weather", {})
 
         self.assertIs(raised.exception.__cause__, error)
         self.assertEqual(raised.exception.attempts, 1)
@@ -58,9 +63,11 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_reports_attempt_count_after_retry_limit_is_exhausted(self) -> None:
         timeout = McpError(ErrorData(code=408, message="Request timed out"))
+        registry = MCPRegistry(servers=())
         with (
-            patch(
-                "udemy_learn.advanced_agent.tool_executor.execute_tool",
+            patch.object(
+                registry,
+                "call_tool",
                 new_callable=AsyncMock,
                 side_effect=timeout,
             ) as execute,
@@ -70,7 +77,7 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
             ) as sleep,
         ):
             with self.assertRaises(ToolExecutionError) as raised:
-                await execute_tool_with_retry(object(), "get_weather", {})
+                await execute_tool_with_retry(registry, "get_weather", {})
 
         self.assertEqual(raised.exception.attempts, 3)
         self.assertTrue(raised.exception.retries_exhausted)
@@ -82,18 +89,16 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
             content=[TextContent(type="text", text="Service unavailable")],
             isError=True,
         )
-        with patch(
-            "udemy_learn.advanced_agent.tool_executor.execute_tool",
+        registry = MCPRegistry(servers=())
+        with patch.object(
+            registry,
+            "call_tool",
             new_callable=AsyncMock,
             return_value=result,
         ) as execute:
-            response = await execute_tool_with_retry(
-                object(),
-                "get_weather",
-                {},
-            )
-            with self.assertRaisesRegex(RuntimeError, "get_weather.*failed"):
-                parse_tool_response(response, "get_weather")
+            response = await execute_tool_with_retry(registry, "get_weather", {})
+        with self.assertRaisesRegex(RuntimeError, "get_weather.*failed"):
+            parse_tool_response(response, "get_weather")
 
         self.assertEqual(execute.await_count, 1)
 
@@ -113,7 +118,7 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
         from udemy_learn.advanced_agent.loop import run_advanced_agent_loop
 
         @asynccontextmanager
-        async def fake_connect():
+        async def fake_connect(_registry):
             yield object()
 
         planner_decisions = [
@@ -141,7 +146,7 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
         ]
         with (
             patch(
-                "udemy_learn.advanced_agent.loop.connect",
+                "udemy_learn.advanced_agent.loop.MCPRegistry.connect",
                 fake_connect,
             ),
             patch(
@@ -253,7 +258,7 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
                     "tasks": [],
                 },
             ),
-            patch("udemy_learn.advanced_agent.loop.connect") as connect,
+            patch("udemy_learn.advanced_agent.loop.MCPRegistry.connect") as connect,
             patch(
                 "udemy_learn.advanced_agent.loop.tool_discovery",
                 new_callable=AsyncMock,

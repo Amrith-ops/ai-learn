@@ -6,9 +6,78 @@ from unittest.mock import AsyncMock, patch
 from mcp.types import CallToolResult, TextContent, Tool
 
 from udemy_learn.agent_loop.agent_loop_workflow import agent_loop_run_workflow
+from udemy_learn.utils.mcp_registry import DEFAULT_MCP_SERVERS
 
 
 class AgentLoopWorkflowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_planner_action_is_routed_to_its_advertising_server(self) -> None:
+        time_tool = Tool(
+            name="get_current_time",
+            description="Get current time.",
+            inputSchema={"type": "object"},
+        )
+        count_words_tool = Tool(
+            name="count_words",
+            description="Count words in text.",
+            inputSchema={"type": "object"},
+        )
+        learning_session = SimpleNamespace(
+            list_tools=AsyncMock(
+                return_value=SimpleNamespace(tools=[time_tool]),
+            ),
+            call_tool=AsyncMock(),
+        )
+        text_session = SimpleNamespace(
+            list_tools=AsyncMock(
+                return_value=SimpleNamespace(tools=[count_words_tool]),
+            ),
+            call_tool=AsyncMock(
+                return_value=CallToolResult(
+                    content=[TextContent(type="text", text="2")],
+                    isError=False,
+                )
+            ),
+        )
+        sessions = {
+            DEFAULT_MCP_SERVERS[0].url: learning_session,
+            DEFAULT_MCP_SERVERS[1].url: text_session,
+        }
+
+        @asynccontextmanager
+        async def fake_connect(server_url: str):
+            yield sessions[server_url]
+
+        planner_decisions = [
+            '{"tool_name":"count_words","arguments":{"text":"one two"}}',
+            (
+                '{"tool_name":null,"arguments":{},'
+                '"final_answer":"The text contains two words."}'
+            ),
+        ]
+        with (
+            patch("udemy_learn.utils.mcp_registry.connect", fake_connect),
+            patch(
+                "udemy_learn.agent_loop.agent_loop_workflow.fetch_next_action_recommendation_planner",
+                new_callable=AsyncMock,
+                side_effect=planner_decisions,
+            ),
+        ):
+            result = await agent_loop_run_workflow(
+                "Count the words in one two",
+                SimpleNamespace(),
+                "test-model",
+            )
+
+        self.assertEqual(
+            result.observations[0]["observation"],
+            "2",
+        )
+        text_session.call_tool.assert_awaited_once_with(
+            "count_words",
+            {"text": "one two"},
+        )
+        learning_session.call_tool.assert_not_awaited()
+
     async def test_runs_multiple_tools_and_returns_planner_final_answer(self) -> None:
         tools = [
             Tool(name="get_current_time", description="Get current time.", inputSchema={"type": "object"}),
@@ -30,7 +99,7 @@ class AgentLoopWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
 
         @asynccontextmanager
-        async def fake_connect():
+        async def fake_connect(_):
             yield session
 
         planner_decisions = [
@@ -44,7 +113,7 @@ class AgentLoopWorkflowTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch(
-                "udemy_learn.agent_loop.agent_loop_workflow.connect",
+                "udemy_learn.agent_loop.agent_loop_workflow.MCPRegistry.connect",
                 fake_connect,
             ),
             patch(

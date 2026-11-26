@@ -12,6 +12,19 @@ From the repository root in PowerShell:
 .\.venv\Scripts\python.exe -m udemy_learn
 ```
 
+To start the Ollama embedding service, both MCP servers, and the assistant
+together, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+The script starts Ollama if it is not already running, pulls
+`nomic-embed-text` if needed, and starts the MCP servers if their ports are
+available. It then runs the assistant in the current terminal. Processes
+started by the script are stopped when the assistant exits; services that were
+already running are left alone.
+
 Set `GEMINI_API_KEY` in the environment or in a `.env` file at the repository
 root. `API_KEY` is also accepted for compatibility. The model defaults to
 `gemini-3.5-flash-lite`; set `MODEL` to use a different Gemini model.
@@ -32,21 +45,29 @@ Streamable HTTP. Start it from the repository root:
 .\.venv\Scripts\python.exe -m udemy_learn.mcp_server.server
 ```
 
-The local server listens at `http://127.0.0.1:8000/mcp`. Configure an
-MCP-compatible agent host with that URL to discover and call the tools. This
-default local endpoint is for development; a server made available beyond the
-local machine should be deployed behind appropriate authentication and
-network-access controls.
+In a second terminal, start the text-utility MCP server:
+
+```powershell
+.\.venv\Scripts\python.exe -m udemy_learn.mcp_server.text_server
+```
+
+The learning-tools server listens at `http://127.0.0.1:8000/mcp`; the
+text-utilities server listens at `http://127.0.0.1:8001/mcp`. These local
+endpoints are for development; servers made available beyond the local machine
+should be deployed behind appropriate authentication and network-access
+controls.
 
 ## Use the MCP server from the agent
 
-Keep the server running in one terminal. The agent-side workflow in
-`mcp_client/mcp_workflow.py` connects to its HTTP URL, discovers tools and their
-input schemas, asks Gemini to choose a tool, then calls the selected tool over
-the same MCP session. Call `run_mcp_workflow()` from an async application to
-use this flow. In the terminal app, the MCP result is sent back to Gemini with
-the original request so it can produce a natural-language answer. If no tool
-is selected, Gemini answers the original request directly.
+Keep both servers running. `utils/mcp_registry.py` connects to the configured
+servers, combines their discovered tools for the planner, and maps each unique
+tool name to the MCP session that advertised it. When the planner recommends an
+action, the registry forwards the call to that owning server. The
+`mcp_client/mcp_workflow.py` and agent-loop workflows use this registry;
+`run_mcp_workflow()` can be called from an async application. In the terminal
+app, an MCP result is sent back to Gemini with the original request so it can
+produce a natural-language answer. If no tool is selected, Gemini answers the
+original request directly.
 
 ## Current learning stages
 
@@ -85,11 +106,13 @@ is selected, Gemini answers the original request directly.
   format.
 - `config/config.py` loads environment-based settings when the app starts.
 - `tools/basics.py` and `tools/files.py` contain local tools.
-- `mcp_server/server.py` exposes selected utility tools through the MCP
-  Streamable HTTP transport.
+- `mcp_server/` exposes the learning and text utility tools through separate
+  MCP Streamable HTTP servers.
 - `mcp_client/client.py` manages the MCP connection, tool discovery, and remote
   calls; `mcp_client/mcp_workflow.py` asks Gemini to choose a tool and supplies
   its result to the conversation.
+- `utils/mcp_registry.py` discovers tools across configured MCP servers and
+  routes each selected action to the server that owns its tool.
 - `request_classifier.py` classifies requests as single-step or multi-step.
 - `agent_loop/` contains the planner, MCP tool execution, and state management
   for multi-step requests.

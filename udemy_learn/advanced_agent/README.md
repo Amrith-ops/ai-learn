@@ -11,18 +11,25 @@ to make progress toward them.
 flowchart TD
     A[User request] --> B[Task decomposer]
     B --> C[Create task list: pending tasks]
-    C --> D{Any pending tasks?}
-    D -- No --> K[Answer agent]
-    D -- Yes --> E[Planner receives request, tasks, tools, history and results]
-    E --> F[Select a task and the next action/tool]
-    F --> G[Execute action/tool]
-    G --> H[Record action, observation and intermediate result]
-    H --> I{Is the selected task complete?}
-    I -- No --> E
-    I -- Yes --> J[Mark task completed]
-    J --> D
-    K --> L[Return a user-facing answer]
+    C --> D[Registry discovers tools across MCP servers]
+    D --> E{Any pending tasks?}
+    E -- No --> L[Answer agent]
+    E -- Yes --> F[Planner receives request, tasks, tools, history and results]
+    F --> G[Select a task and the next action/tool]
+    G --> H[Registry routes action to owning MCP server]
+    H --> I[Record action, observation and intermediate result]
+    I --> J{Is the selected task complete?}
+    J -- No --> F
+    J -- Yes --> K[Mark task completed]
+    K --> E
+    L --> M[Return a user-facing answer]
 ```
+
+The registry combines tools from the configured MCP servers and keeps a mapping
+from each unique tool name to its owning server session. The planner still
+selects from the combined tool list; the registry uses that selected name to
+dispatch the call. Duplicate tool names are rejected so a planner action cannot
+be routed ambiguously.
 
 The planner loop may need several actions to complete one task. An observation
 is the result of an individual action; a task should be marked complete only

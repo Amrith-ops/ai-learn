@@ -3,11 +3,10 @@ from typing import Any
 
 import anyio
 import httpx
-from mcp import ClientSession
 from mcp.shared.exceptions import McpError
 from mcp.types import CallToolResult, Tool
 
-from udemy_learn.mcp_client.client import discover_tools, execute_tool
+from udemy_learn.utils.mcp_registry import MCPRegistry
 from udemy_learn.utils.tool_selection_parser import format_tool_result
 
 MAX_TOOL_ATTEMPTS = 3
@@ -38,13 +37,13 @@ class ToolExecutionError(RuntimeError):
         self.retries_exhausted = retries_exhausted
 
 
-async def tool_discovery(session: ClientSession) -> list[Tool]:
-    """Discover tools from an initialized MCP session."""
-    return await discover_tools(session)
+async def tool_discovery(registry: MCPRegistry) -> list[Tool]:
+    """Discover tools across the connected MCP server registry."""
+    return await registry.discover_tools()
 
 
 async def execute_tool_with_retry(
-    session: ClientSession,
+    registry: MCPRegistry,
     tool_name: str,
     arguments: dict[str, Any],
     max_attempts: int = MAX_TOOL_ATTEMPTS,
@@ -56,7 +55,7 @@ async def execute_tool_with_retry(
     attempt = 1
     while True:
         try:
-            return await execute_tool(session, tool_name, arguments)
+            return await registry.call_tool(tool_name, arguments)
         except McpError as exc:
             if exc.error.code != httpx.codes.REQUEST_TIMEOUT:
                 raise ToolExecutionError(
@@ -117,10 +116,10 @@ def parse_tool_response(result: CallToolResult, tool_name: str) -> str:
 
 
 async def execute_and_parse_tool_response(
-    session: ClientSession,
+    registry: MCPRegistry,
     tool_name: str,
     arguments: dict[str, Any],
 ) -> str:
     """Execute a tool with retries and parse its successful result."""
-    result = await execute_tool_with_retry(session, tool_name, arguments)
+    result = await execute_tool_with_retry(registry, tool_name, arguments)
     return parse_tool_response(result, tool_name)

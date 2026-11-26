@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from google.genai import Client
 from udemy_learn.utils.assistant import generate_assistant_reply
-from udemy_learn.mcp_client.client import connect, discover_tools, execute_tool
+from udemy_learn.utils.mcp_registry import MCPRegistry
 from udemy_learn.utils.list_of_tools_prompt import build_tool_descriptions
 from udemy_learn.utils.tool_selection_parser import parse_tool_selection, format_tool_result
 
@@ -23,8 +23,8 @@ async def run_mcp_workflow(
     model: str,
 ) -> ToolExecution | None:
     """Discover remote tools, ask Gemini to select one, and call it."""
-    async with connect() as mcp_session:
-        tools = await discover_tools(mcp_session)
+    async with MCPRegistry().connect() as mcp_registry:
+        tools = await mcp_registry.discover_tools()
         tool_prompt_description = build_tool_descriptions(tools)
         response = await asyncio.to_thread(
             generate_assistant_reply,
@@ -45,7 +45,7 @@ Do not include markdown or any text outside the JSON object.""",
         if tool_name is None:
             return None
 
-        result = await execute_tool(mcp_session, tool_name, arguments)
+        result = await mcp_registry.call_tool(tool_name, arguments)
         return ToolExecution(
             tool_name=tool_name,
             content=format_tool_result(result, tool_name),

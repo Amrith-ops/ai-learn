@@ -24,8 +24,8 @@ class MCPWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_passes_model_arguments_to_selected_server_tool(self) -> None:
-        session = SimpleNamespace(
-            list_tools=AsyncMock(return_value=SimpleNamespace(tools=[self.tool])),
+        registry = SimpleNamespace(
+            discover_tools=AsyncMock(return_value=[self.tool]),
             call_tool=AsyncMock(
                 return_value=CallToolResult(
                     content=[TextContent(type="text", text="secure-password")],
@@ -35,12 +35,12 @@ class MCPWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
 
         @asynccontextmanager
-        async def fake_connect():
-            yield session
+        async def fake_connect(_registry):
+            yield registry
 
         with (
             patch(
-                "udemy_learn.mcp_client.mcp_workflow.connect",
+                "udemy_learn.mcp_client.mcp_workflow.MCPRegistry.connect",
                 fake_connect,
             ),
             patch(
@@ -61,24 +61,24 @@ class MCPWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 content="secure-password",
             ),
         )
-        session.call_tool.assert_awaited_once_with(
+        registry.call_tool.assert_awaited_once_with(
             "generate_password",
             {"length": 16},
         )
 
     async def test_no_tool_selection_returns_none_without_calling_server_tool(self) -> None:
-        session = SimpleNamespace(
-            list_tools=AsyncMock(return_value=SimpleNamespace(tools=[self.tool])),
+        registry = SimpleNamespace(
+            discover_tools=AsyncMock(return_value=[self.tool]),
             call_tool=AsyncMock(),
         )
 
         @asynccontextmanager
-        async def fake_connect():
-            yield session
+        async def fake_connect(_registry):
+            yield registry
 
         with (
             patch(
-                "udemy_learn.mcp_client.mcp_workflow.connect",
+                "udemy_learn.mcp_client.mcp_workflow.MCPRegistry.connect",
                 fake_connect,
             ),
             patch(
@@ -93,7 +93,7 @@ class MCPWorkflowTests(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertIsNone(result)
-        session.call_tool.assert_not_awaited()
+        registry.call_tool.assert_not_awaited()
 
     def test_rejects_unknown_tool_selected_by_model(self) -> None:
         with self.assertRaisesRegex(ValueError, "unknown MCP tool"):
