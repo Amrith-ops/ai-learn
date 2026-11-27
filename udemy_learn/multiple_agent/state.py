@@ -7,8 +7,13 @@ class AgentStateValues(TypedDict):
     task: str
     research: str
     code: str
-    review: str
+    review: dict[str, str]
+    feedback: str
     history: list[str]
+
+class ReviewResult(TypedDict):
+    status: str
+    feedback: str
 
 
 class AgentState:
@@ -17,7 +22,8 @@ class AgentState:
             "task": "",
             "research": "",
             "code": "",
-            "review": "",
+            "review": {},
+            "feedback": "",
             "history": [],
         }
 
@@ -30,10 +36,16 @@ class AgentState:
     def add_code(self, code: str) -> None:
         self._state["code"] = code
 
-    def add_review(self, review: str) -> None:
+    def add_review(self, review: dict[str,str]) -> None:
         self._state["review"] = review
     def add_history(self, item:str) -> None:
         self._state["history"].append(item)
+    def add_feedback(self,feedback:str) -> None:
+        self._state["feedback"] = feedback
+
+    @property
+    def feedback(self) -> str:
+        return self._state["feedback"]
 
     @property
     def task(self) -> str:

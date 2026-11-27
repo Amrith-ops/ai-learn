@@ -2,11 +2,11 @@ import asyncio
 from udemy_learn.utils.assistant import generate_assistant_reply
 from google.genai import Client
 
-def coding_agent_prompt(task:str, research_output: str) -> str:
+def coding_agent_prompt(task:str, research_output: str, feedback: str) -> str:
     prompt = f"""
     You are a Coding Agent.
     
-    Write Python code based on the task
+    Write or Revise Python code based on the task
     and research.
     
     Task:
@@ -14,6 +14,10 @@ def coding_agent_prompt(task:str, research_output: str) -> str:
     
     Research:
     {research_output}
+
+    Previous reviewer feedback {feedback}
+    If reviewer feedback is provided,
+    correct the identified problems.
     
     Return:
     
@@ -22,8 +26,8 @@ def coding_agent_prompt(task:str, research_output: str) -> str:
     """
     return prompt
 
-async def coding_worker(task:str, research_output:str,client:Client, model:str) -> str:
-    coding_prompt = coding_agent_prompt(task,research_output)
+async def coding_worker(task:str, research_output:str,feedback:str,client:Client, model:str) -> str:
+    coding_prompt = coding_agent_prompt(task,research_output,feedback)
     coding_result = await asyncio.to_thread(
         generate_assistant_reply,
         client,

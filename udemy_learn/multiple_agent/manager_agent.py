@@ -1,6 +1,6 @@
 import asyncio
 from google.genai import Client
-from udemy_learn.multiple_agent.state import AgentState
+from udemy_learn.multiple_agent.state import AgentState, ReviewResult
 from udemy_learn.multiple_agent.coding_agent import coding_worker
 from udemy_learn.multiple_agent.research_agent import research_worker
 from udemy_learn.multiple_agent.reviewer_agent import review_worker
@@ -39,6 +39,9 @@ def manager_prompt(state: AgentState) -> str:
     
     Execution History:
     {state.history}
+
+    Previous feedback:
+    {state.feedback}
     
     ========================
     AVAILABLE ACTIONS
@@ -55,17 +58,15 @@ def manager_prompt(state: AgentState) -> str:
     
     Follow these rules EXACTLY and in this order:
     
-    1. If Research is empty:
-       return research
+    1. If Research is empty: return research
+    2. If a review exists with status "needs_revision", choose coding.
+    3. Otherwise, if Code is empty: return coding
     
-    2. Otherwise, if Code is empty:
-       return coding
+    4.  If code exists and there is no review,choose review.
     
-    3. Otherwise, if Review is empty:
-       return review
-    
-    4. Otherwise:
-       return finish
+    5. If the previous review requested revision and new code has been generated,
+       choose review again.
+    6. If the latest review status is "approved", choose finish.
     
     IMPORTANT:
     - Never select research when Research is already available.
@@ -130,17 +131,21 @@ async def manager_workflow(task: str, client: Client, model: str) -> dict[str, s
             print(f"Executing research worker with task {task}")
             research_result = await research_worker(task, client, model)
             state.add_research(research_result)
-            state.add_history(research_result)
+            state.add_history("research")
         elif manager_result == "coding":
             print(f"Executing coding worker with research input")
-            coding_result = await coding_worker(task,research_result, client, model)
+            feedback_result = state.feedback
+            coding_result = await coding_worker(task,research_result,feedback_result,
+                                                 client, model)
             state.add_code(coding_result)
-            state.add_history(coding_result)
+            state.add_history("coding")
         elif manager_result == "review":
             print(f"Executing review worker with coding input")
             review_result = await review_worker(task,coding_result, client, model)
             state.add_review(review_result)
-            state.add_history(review_result)
+            state.add_history("review")
+            if state.review["status"] != "approved":
+                state.add_feedback(review_result["feedback"])
     return {
         "research": state.research,
         "coding": state.code,
