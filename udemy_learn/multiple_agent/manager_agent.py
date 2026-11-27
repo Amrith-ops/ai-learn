@@ -1,0 +1,150 @@
+import asyncio
+from google.genai import Client
+from udemy_learn.multiple_agent.state import AgentState
+from udemy_learn.multiple_agent.coding_agent import coding_worker
+from udemy_learn.multiple_agent.research_agent import research_worker
+from udemy_learn.multiple_agent.reviewer_agent import review_worker
+from udemy_learn.utils.assistant import generate_assistant_reply
+
+def manager_prompt(state: AgentState) -> str:
+    prompt = f"""
+    You are the Manager Agent in a multi-agent system.
+    
+    Your ONLY responsibility is to decide which worker should execute NEXT
+    based on the current state.
+    
+    Do NOT perform the task yourself.
+    Do NOT explain your reasoning.
+    Do NOT generate code.
+    Do NOT generate research.
+    Do NOT review anything.
+    
+    ========================
+    ORIGINAL TASK
+    ========================
+    {state.task}
+    
+    ========================
+    CURRENT STATE
+    ========================
+    
+    Research:
+    {state.research}
+    
+    Code:
+    {state.code}
+    
+    Review:
+    {state.review}
+    
+    Execution History:
+    {state.history}
+    
+    ========================
+    AVAILABLE ACTIONS
+    ========================
+    
+    research
+    coding
+    review
+    finish
+    
+    ========================
+    DECISION RULES
+    ========================
+    
+    Follow these rules EXACTLY and in this order:
+    
+    1. If Research is empty:
+       return research
+    
+    2. Otherwise, if Code is empty:
+       return coding
+    
+    3. Otherwise, if Review is empty:
+       return review
+    
+    4. Otherwise:
+       return finish
+    
+    IMPORTANT:
+    - Never select research when Research is already available.
+    - Never select coding when Code is already available.
+    - Never select review when Review is already available.
+    - Never select finish if Research, Code, or Review is empty.
+    - Do not consider the contents of the fields when deciding whether
+      they are complete. Only check whether they are empty or non-empty.
+    - The Execution History is informational only. The current state has
+      higher priority.
+    
+    ========================
+    OUTPUT FORMAT
+    ========================
+    
+    Return EXACTLY ONE word.
+    
+    Valid outputs are:
+    
+    research
+    coding
+    review
+    finish
+    
+    Do not return:
+    - explanations
+    - sentences
+    - markdown
+    - backticks
+    - punctuation
+    - additional words
+    
+    Example:
+    review
+    """
+    return prompt
+
+
+async def manager_worker(state: AgentState, client: Client, model: str) -> str:
+    manager_prompt_instr = manager_prompt(state)
+    manager_result = await asyncio.to_thread(
+        generate_assistant_reply,
+        client,
+        model,
+        messages=[{"role":"user","content": manager_prompt_instr}],
+        system_instruction="You are manager agent in multi-agent system"
+    )
+    return manager_result
+
+async def manager_workflow(task: str, client: Client, model: str) -> dict[str, str]:
+    state = AgentState()
+
+    state.add_task(task)
+
+    manager_result = ""
+    research_result = ""
+    coding_result = ""
+    while(manager_result != "finish"):
+        manager_result = (await manager_worker(state, client, model)).strip()
+        print(f"Manager decided next agent to be : {manager_result}")
+        if manager_result == "research":
+            print(f"Executing research worker with task {task}")
+            research_result = await research_worker(task, client, model)
+            state.add_research(research_result)
+            state.add_history(research_result)
+        elif manager_result == "coding":
+            print(f"Executing coding worker with research input")
+            coding_result = await coding_worker(task,research_result, client, model)
+            state.add_code(coding_result)
+            state.add_history(coding_result)
+        elif manager_result == "review":
+            print(f"Executing review worker with coding input")
+            review_result = await review_worker(task,coding_result, client, model)
+            state.add_review(review_result)
+            state.add_history(review_result)
+    return {
+        "research": state.research,
+        "coding": state.code,
+        "review": state.review,
+    }
+
+    

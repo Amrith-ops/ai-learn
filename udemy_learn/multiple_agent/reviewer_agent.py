@@ -1,0 +1,39 @@
+import asyncio
+from udemy_learn.utils.assistant import generate_assistant_reply
+from google.genai import Client
+
+def review_agent_prompt(task: str, code_op: str) -> str:
+    prompt = f"""
+    You are a Reviewer Agent.
+    
+    Review the following solution.
+    
+    Task:
+    {task}
+    
+    Solution:
+    {code_op}
+    
+    Check:
+    
+    1. Correctness
+    2. Python syntax
+    3. Logic
+    4. Missing issues
+    5. Possible improvements
+    
+    Return a concise review.
+    """
+    return prompt
+
+
+async def review_worker(task:str, research_output:str,client:Client, model:str) -> str:
+    review_prompt = review_agent_prompt(task,research_output)
+    coding_result = await asyncio.to_thread(
+        generate_assistant_reply,
+        client,
+        model,
+        messages=[{"role":"user","content": review_prompt}],
+        system_instruction= "You are coding review agent"
+    )
+    return coding_result
