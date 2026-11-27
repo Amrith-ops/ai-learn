@@ -231,6 +231,11 @@ class AdvancedAgentToolExecutorTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('ACTION: get_weather({"city": "Paris"})', logged_output)
         self.assertIn("TOOL RESPONSE for get_weather", logged_output)
         self.assertIn("failed after 3 attempts", logged_output)
+        self.assertIn("AGENT RUN SUMMARY", logged_output)
+        self.assertIn("Task", logged_output)
+        self.assertIn("Action", logged_output)
+        self.assertIn("Observation", logged_output)
+        self.assertIn("Status", logged_output)
         self.assertIn("=" * 72, logged_output)
 
     async def test_finish_decision_skips_task_loop_and_tool_discovery(self) -> None:

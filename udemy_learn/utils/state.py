@@ -12,6 +12,7 @@ class AgentState:
     max_steps: int = 5
     actions: list[str] = field(default_factory=list)
     observations: list[dict[str, str | int]] = field(default_factory=list)
+    task_actions: list[dict[str, str]] = field(default_factory=list)
     tasks: list[dict[str, str]] = field(default_factory=list)
     current_task: str = ""
     memory: list[dict[str, str | float | None]] = field(default_factory=list)
@@ -90,6 +91,146 @@ def update_observations(state: AgentState, action:str,observation: str) -> None:
         }
     )
     print(f"Observation recorded for step {state.current_step}: {observation}")
+
+def record_task_action(state: AgentState, task: str, action: str) -> None:
+    """Associate a recommended action with the task being processed."""
+    if not task.strip():
+        raise ValueError("task cannot be empty")
+    if not action.strip():
+        raise ValueError("action cannot be empty")
+    state.task_actions.append(
+        {
+            "task": task,
+            "action": action,
+            "observation": "",
+        }
+    )
+
+
+def record_task_observation(
+    state: AgentState,
+    task: str,
+    action: str,
+    observation: str,
+) -> None:
+    """Attach a tool result to its task and recommended action."""
+    if not observation.strip():
+        raise ValueError("observation cannot be empty")
+
+    for task_action in reversed(state.task_actions):
+        if task_action["task"] == task and task_action["action"] == action:
+            task_action["observation"] = observation
+            return
+    state.task_actions.append(
+        {
+            "task": task,
+            "action": action,
+            "observation": observation,
+        }
+    )
+
+
+def print_agent_run_summary(state: AgentState) -> None:
+    """Print a readable task/action/observation/status table for a run."""
+    task_status = {
+        task["task"]: task["state"]
+        for task in state.tasks
+    }
+
+    rows: list[dict[str, str]] = []
+    if state.tasks:
+        recorded_tasks = {row["task"] for row in state.task_actions}
+        for task_action in state.task_actions:
+            rows.append(
+                {
+                    "task": task_action["task"],
+                    "action": task_action["action"],
+                    "observation": task_action["observation"] or "-",
+                    "status": task_status.get(task_action["task"], "pending"),
+                }
+            )
+        for task in state.tasks:
+            if task["task"] not in recorded_tasks:
+                rows.append(
+                    {
+                        "task": task["task"],
+                        "action": "-",
+                        "observation": "-",
+                        "status": task["state"],
+                    }
+                )
+    elif state.observations:
+        for observation in state.observations:
+            rows.append(
+                {
+                    "task": state.user_input,
+                    "action": str(observation["action"]),
+                    "observation": str(observation["observation"]),
+                    "status": "completed" if state.finished else "pending",
+                }
+            )
+    else:
+        rows.append(
+            {
+                "task": state.user_input,
+                "action": "-",
+                "observation": state.final_answer or "-",
+                "status": "completed" if state.finished else "pending",
+            }
+        )
+
+    def clean(value: str) -> str:
+        return " ".join(value.replace("|", "/").split())
+
+    def fit(value: str, width: int) -> str:
+        value = clean(value)
+        return value if len(value) <= width else value[: width - 3] + "..."
+
+    widths = [
+        max(4, len("Task"), *(len(fit(row["task"], 32)) for row in rows)),
+        max(6, len("Action"), *(len(fit(row["action"], 34)) for row in rows)),
+        max(12, len("Observation"), *(len(fit(row["observation"], 46)) for row in rows)),
+        max(6, len("Status"), *(len(row["status"]) for row in rows)),
+    ]
+
+    border = (
+        "+"
+        + "+".join(
+            "-" * (width + 2)
+            for width in widths
+        )
+        + "+"
+    )
+
+    def render(row: dict[str, str]) -> str:
+        values = (
+            fit(row["task"], 32),
+            fit(row["action"], 34),
+            fit(row["observation"], 46),
+            row["status"],
+        )
+        return (
+            "| "
+            + " | ".join(
+                value.ljust(width)
+                for value, width in zip(values, widths)
+            )
+            + " |"
+        )
+
+    header = {
+        "task": "Task",
+        "action": "Action",
+        "observation": "Observation",
+        "status": "Status",
+    }
+    print("\nAGENT RUN SUMMARY")
+    print(border)
+    print(render(header))
+    print(border)
+    for row in rows:
+        print(render(row))
+    print(border)
 
 def add_tasks(state: AgentState, current_task: str):
     if current_task == "" or current_task is None:

@@ -15,6 +15,7 @@ from udemy_learn.utils.state import (
     update_action_taken,
     update_current_step,
     update_observations,
+    print_agent_run_summary,
 )
 from udemy_learn.agent_loop.tool_executor import (
     format_planner_tool_result,
@@ -84,4 +85,5 @@ async def agent_loop_run_workflow(
             observation = format_planner_tool_result(result, executed_name)
             update_observations(agent_state, action, observation)
 
+    print_agent_run_summary(agent_state)
     return agent_state

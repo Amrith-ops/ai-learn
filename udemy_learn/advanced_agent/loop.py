@@ -22,6 +22,9 @@ from udemy_learn.utils.state import (
     update_current_step,
     update_observations,
     add_memory_from_db,
+    record_task_action,
+    record_task_observation,
+    print_agent_run_summary,
 )
 from udemy_learn.utils.mcp_registry import MCPRegistry
 from udemy_learn.sql_persistence.sqllitedb import pick_high_similar_records,save_new_responses  
@@ -55,6 +58,7 @@ async def run_advanced_agent_loop(
             "REQUEST ANSWERED WITHOUT TASKS OR TOOL CALLS\n"
             f"{TASK_SEPARATOR}"
         )
+        print_agent_run_summary(agent_state)
         await save_new_responses(user_input,decomposition["answer"])
         return agent_state
 
@@ -122,6 +126,7 @@ async def run_advanced_agent_loop(
             print(f"ACTION: {action}")
             update_current_step(agent_state)
             update_action_taken(agent_state, action)
+            record_task_action(agent_state, task, action)
 
             try:
                 observation = await execute_and_parse_tool_response(
@@ -150,10 +155,12 @@ async def run_advanced_agent_loop(
 
             print(f"TOOL RESPONSE for {action}:\n{observation}")
             update_observations(agent_state, action, observation)
+            record_task_observation(agent_state, task, action, observation)
             agent_state.results.append(observation)
 
     final_answer = await answer_agent(client, model, agent_state)
     await save_new_responses(user_input,final_answer)
     finish_agent_state(agent_state, final_answer)
     print(f"\n{TASK_SEPARATOR}\nADVANCED AGENT WORKFLOW COMPLETE\n{TASK_SEPARATOR}")
+    print_agent_run_summary(agent_state)
     return agent_state
