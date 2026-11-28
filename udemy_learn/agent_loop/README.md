@@ -8,3 +8,6 @@ What does the workflow looks like:
 7. Call the tool through mcp client and get tool response , store this tool response in 
 the observations
 8. Increment the current step
+
+Important point : Agent state will tell planner agent what happened till now (i.e which tasks completed and what results we got for each task),
+what is happening right now.The planner uses this information to decide which action/tool it need to execute next.
