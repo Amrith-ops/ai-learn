@@ -140,7 +140,7 @@ async def manager_workflow(task: str, client: Client, model: str) -> dict[str, s
             state.add_code(coding_result)
             state.add_history("coding")
         elif manager_result == "review":
-            print(f"Executing review worker with coding input")
+            print(f"Executing review worker with coding input: \n {coding_result}")
             review_result = await review_worker(task,coding_result, client, model)
             state.add_review(review_result)
             state.add_history("review")

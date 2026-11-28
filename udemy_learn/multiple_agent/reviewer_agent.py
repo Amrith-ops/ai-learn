@@ -22,6 +22,7 @@ def review_agent_prompt(task: str, code_op: str) -> str:
     3. Logic
     4. Missing issues
     5. Possible improvements
+    6. Edge cases missed
     
     Return response only in json format. 
     Use exactly this format:
