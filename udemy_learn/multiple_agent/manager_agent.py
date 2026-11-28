@@ -6,6 +6,8 @@ from udemy_learn.multiple_agent.research_agent import research_worker
 from udemy_learn.multiple_agent.reviewer_agent import review_worker
 from udemy_learn.utils.assistant import generate_assistant_reply
 
+MAX_REVISIONS = 3
+
 def manager_prompt(state: AgentState) -> str:
     prompt = f"""
     You are the Manager Agent in a multi-agent system.
@@ -42,6 +44,12 @@ def manager_prompt(state: AgentState) -> str:
 
     Previous feedback:
     {state.feedback}
+
+    Current revision count: 
+    {state.revision_count}
+
+    Maximum revision count:
+    {MAX_REVISIONS}
     
     ========================
     AVAILABLE ACTIONS
@@ -67,6 +75,7 @@ def manager_prompt(state: AgentState) -> str:
     5. If the previous review requested revision and new code has been generated,
        choose review again.
     6. If the latest review status is "approved", choose finish.
+    7. If the maximum revision count has reached, return finish
     
     IMPORTANT:
     - Never select research when Research is already available.
@@ -135,6 +144,8 @@ async def manager_workflow(task: str, client: Client, model: str) -> dict[str, s
         elif manager_result == "coding":
             print(f"Executing coding worker with research input")
             feedback_result = state.feedback
+            if state.revision_count >= 5:
+                break
             coding_result = await coding_worker(task,research_result,feedback_result,
                                                  client, model)
             state.add_code(coding_result)

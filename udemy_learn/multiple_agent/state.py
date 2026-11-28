@@ -10,6 +10,7 @@ class AgentStateValues(TypedDict):
     review: dict[str, str]
     feedback: str
     history: list[str]
+    revision_count: int
 
 class ReviewResult(TypedDict):
     status: str
@@ -25,7 +26,11 @@ class AgentState:
             "review": {},
             "feedback": "",
             "history": [],
+            "revision_count": 0
         }
+
+    def add_revision_count(self) -> None:
+        self._state["revision_count"] += 1
 
     def add_task(self, task: str) -> None:
         self._state["task"] = task
@@ -50,6 +55,10 @@ class AgentState:
     @property
     def task(self) -> str:
         return self._state["task"]
+
+    @property
+    def revision_count(self) -> int:
+        return self._state["revision_count"]
 
     @property
     def research(self) -> str:
