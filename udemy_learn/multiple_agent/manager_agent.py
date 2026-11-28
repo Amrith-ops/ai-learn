@@ -2,11 +2,30 @@ import asyncio
 from google.genai import Client
 from udemy_learn.multiple_agent.state import AgentState, ReviewResult
 from udemy_learn.multiple_agent.coding_agent import coding_worker
+from udemy_learn.multiple_agent.edge_case_agent import edge_case_worker
 from udemy_learn.multiple_agent.research_agent import research_worker
+from udemy_learn.multiple_agent.requirements_agent import requirements_worker
 from udemy_learn.multiple_agent.reviewer_agent import review_worker
 from udemy_learn.utils.assistant import generate_assistant_reply
 
 MAX_REVISIONS = 3
+
+
+async def parallel_research(task: str, client: Client, model: str) -> str:
+    research, requirements, edge_cases = await asyncio.gather(
+        research_worker(task, client, model),
+        requirements_worker(task, client, model),
+        edge_case_worker(task, client, model),
+    )
+    return (
+        "General research:\n"
+        f"{research}\n\n"
+        "Requirements analysis:\n"
+        f"{requirements}\n\n"
+        "Edge-case analysis:\n"
+        f"{edge_cases}"
+    )
+
 
 def manager_prompt(state: AgentState) -> str:
     prompt = f"""
@@ -137,10 +156,12 @@ async def manager_workflow(task: str, client: Client, model: str) -> dict[str, s
         manager_result = (await manager_worker(state, client, model)).strip()
         print(f"Manager decided next agent to be : {manager_result}")
         if manager_result == "research":
-            print(f"Executing research worker with task {task}")
-            research_result = await research_worker(task, client, model)
+            print("Executing research agents in parallel")
+            research_result = await parallel_research(task, client, model)
             state.add_research(research_result)
             state.add_history("research")
+            state.add_history("requirements")
+            state.add_history("edge_cases")
         elif manager_result == "coding":
             print(f"Executing coding worker with research input")
             feedback_result = state.feedback

@@ -61,4 +61,5 @@ async def review_worker(task:str, research_output:str,client:Client, model:str) 
         messages=[{"role":"user","content": review_prompt}],
         system_instruction= "You are coding review agent"
     )
+    print(f"Review agent result : {coding_result}")
     return parse_review_agent_result(coding_result)

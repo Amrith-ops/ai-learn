@@ -15,9 +15,11 @@ research, coding, and review.
 1. `run_multi_agent.py` loads configuration, creates the Gemini client, and
    passes the user's task to `manager_workflow`.
 2. The manager prompt includes the current `AgentState`. The manager chooses
-   the next worker: research, coding, review, or finish.
-3. The research worker receives the task. Its result is saved in state.
-4. The coding worker receives the task, research result, and any reviewer
+   the next step: research, coding, review, or finish.
+3. During research, the general researcher, requirements analyst, and
+   edge-case analyst run concurrently with `asyncio.gather`. Their findings are
+   combined and saved in state.
+4. The coding worker receives the task, combined research, and any reviewer
    feedback. On its first run, there is no feedback yet.
 5. The reviewer receives the task and generated code. It returns JSON with a
    `status` (`approved` or `needs_revision`) and `feedback`; the review worker
@@ -28,10 +30,12 @@ research, coding, and review.
 7. The workflow returns research, coding, and review results. The runner prints
    them in separate labeled sections.
 
-The workers run sequentially under manager control; they are not launched in
-parallel. The state stores the task, research, code, review, feedback, and
-worker-name history. The manager prompt sees the whole state, while each worker
-receives only the inputs it needs.
+The three research workers run in parallel because they independently analyze
+the task. Coding and review remain sequential because reviewing depends on
+generated code, and revisions depend on review feedback. The state stores the
+task, combined research, code, review, feedback, and worker-name history. The
+manager prompt sees the whole state, while each worker receives only the inputs
+it needs.
 
 ### Current revision-loop caveat
 
