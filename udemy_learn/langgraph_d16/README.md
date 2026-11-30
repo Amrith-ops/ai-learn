@@ -1,0 +1,36 @@
+Till now the AI agent architecture i have created using normal python functions, dictionaries, loops etc
+The agent created already has:
+    1. State
+    2. Planner agent
+    3. Tool execution
+    4. Observations
+    5. Loop
+    6. Stopping condition
+    7. Validation and parser for tool response
+    8. Validation and parser for LLM response
+    9. Final answer generation
+
+Now let's see how Langgraph represents the same AI agent architecture i have built using normal python functions,loop, dictionaries as a framework. The AI agent architecture i have built without using any framework, will give me insight how the langgraph works behind the scenes.
+
+Workflow i did till now:
+
+User query -> create state -> task decomposition -> planner agent -> next action/tool recommended by planner agent -> execute the tool -> record the observation -> update the state with observation -> send it again to planner agent -> if task finished send to answer agent
+
+So now in Langraph the workflow we did till now is represented as a graph.
+In the graph, each component in workflow acts as a node for example task decomposition is a node, planner agent is a node, next action or tool is a node
+
+Three concepts in the Langgraph are:
+    1. State: this is equivalent to state i created in the AI architecture. This state travels through our workflow
+    2. Node: a piece of work performed by workflow
+    3. Edge: connection between nodes, which tells what happens next
+
+Our existing agent built till           Langraph
+now
+================================================================================
+1. State dictionary                     Graph State
+2. Planner function                     Node
+3. Tool execution                       Tool Node
+4. if/else decision                     Conditional edge
+5. While loop                           Graph cycle
+6. Break                                END
+
