@@ -102,6 +102,15 @@ class MCPWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 [self.tool],
             )
 
+    def test_accepts_json_tool_selection_in_markdown_code_fence(self) -> None:
+        self.assertEqual(
+            parse_tool_selection(
+                '```json\n{"tool_name":"generate_password","arguments":{}}\n```',
+                [self.tool],
+            ),
+            ("generate_password", {}),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

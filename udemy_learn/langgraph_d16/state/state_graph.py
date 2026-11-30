@@ -12,6 +12,8 @@ class GraphState(TypedDict, total=False):
     results: list[str]
     finished: bool
     final_answer: str
+    current_step: int
+    max_step : int
 
  
 

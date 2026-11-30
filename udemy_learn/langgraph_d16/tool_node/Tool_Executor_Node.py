@@ -15,6 +15,7 @@ def create_tool_node(arguments : dict[str,Any] = None):
                     "observation": tool_result
                 }
             )
+            state['current_step'] += 1
         return state
     return tool_node
 

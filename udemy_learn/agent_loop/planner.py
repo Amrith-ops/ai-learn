@@ -37,7 +37,11 @@ Return exactly one JSON object. To call a tool, use:
 Use the tool schema to provide all required arguments. Do not repeat completed
 actions unless necessary. When no more tools are needed, use:
 {{"tool_name":null,"arguments":{{}},"final_answer":"answer for the user"}}
-Do not include markdown or text outside the JSON object."""
+Do not include markdown or text outside the JSON object.
+Do not respond json like this example : ```json
+{{"tool_name":"get_current_time","arguments":{{}}}}
+```
+"""
 
 
 async def fetch_next_action_recommendation_planner(

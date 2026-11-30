@@ -7,7 +7,7 @@ from langgraph.graph import (
 )
 from udemy_learn.langgraph_d16.state.state_graph import GraphState
 from udemy_learn.langgraph_d16.planner_node.planner_node_graph import create_planner_node
-from udemy_learn.langgraph_d16.edges.routing_decision import routing_decision
+from udemy_learn.langgraph_d16.edges.routing_decision import routing_decision, routing_stop_continue
 from udemy_learn.langgraph_d16.tool_node.Tool_Executor_Node import create_tool_node
 
 async def build_graph(tools: list[Tool],client: Client, model:str):
@@ -42,8 +42,14 @@ async def build_graph(tools: list[Tool],client: Client, model:str):
         tool_node
     )
 
-    builder.add_edge(
-        "tool",END
+    builder.add_conditional_edges(
+        "tool",
+        routing_stop_continue,
+        {
+            "STOP": END,
+            "continue": "planner"
+        }
+
     )
 
     return builder.compile()

@@ -1,6 +1,7 @@
 from collections.abc import Sequence,Mapping
 from mcp.types import Tool, CallToolResult
 import json
+import re
 from typing import Any
 
 def parse_tool_selection(
@@ -8,6 +9,14 @@ def parse_tool_selection(
     tools: Sequence[Tool],
 ) -> tuple[str | None, dict[str, Any]]:
     """Validate the model's JSON tool selection against discovered tools."""
+    fenced_json = re.fullmatch(
+        r"```(?:json)?\s*(.*?)\s*```",
+        response.strip(),
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if fenced_json is not None:
+        response = fenced_json.group(1)
+
     try:
         selection = json.loads(response)
     except json.JSONDecodeError as error:
