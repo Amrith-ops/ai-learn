@@ -1,0 +1,16 @@
+from typing import TypedDict
+
+
+class GraphState(TypedDict, total=False):
+    user_input: str
+    actions: list[str]
+    tasks: list[dict[str,str]]
+    current_task: str = ""
+    observations: list[dict[str,str | int]]
+    memory: list[dict[str,str | float | None]]
+    results: list[str]
+    finished: bool
+    final_answer: str
+
+ 
+

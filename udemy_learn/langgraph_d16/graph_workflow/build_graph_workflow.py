@@ -1,0 +1,37 @@
+from mcp.types import Tool
+from google.genai import Client
+from langgraph.graph import (
+    StateGraph,
+    START,
+    END
+)
+from udemy_learn.langgraph_d16.state.state_graph import GraphState
+from udemy_learn.langgraph_d16.planner_node.planner_node_graph import create_planner_node
+
+async def build_graph(tools: list[Tool],client: Client, model:str):
+    # step 1: Create graph state
+    builder = StateGraph(GraphState)
+
+    # step 2: create planner node
+    planner_node = await create_planner_node(client, model,tools)
+
+    # step 3: send graph state to planner node
+
+    builder.add_node(
+        "planner",
+        planner_node
+    )
+
+    builder.add_edge(
+        START,
+        "planner"
+    )
+
+    builder.add_edge(
+        "planner",
+        END
+    )
+
+    return builder.compile()
+
+
