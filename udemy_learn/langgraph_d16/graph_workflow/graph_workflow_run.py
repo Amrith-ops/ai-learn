@@ -15,7 +15,8 @@ async def runner(user_request: str, client:Client, model:str):
                 "actions": [],
                 "observations": [],
                 "finished": False,
-                "final_answer": ""
+                "final_answer": "",
+                "action": ""
             }
         
         result = await graph.ainvoke(

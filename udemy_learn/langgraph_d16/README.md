@@ -24,6 +24,9 @@ Three concepts in the Langgraph are:
     2. Node: a piece of work performed by workflow
     3. Edge: connection between nodes, which tells what happens next
 
+A Node is a function which takes AgentState as input and returns updated AgentState as output
+A Conditional Edge is a function which takes AgentState as input and returns a string which tells which route to go i,e continue or go to END node
+
 Our existing agent built till           Langraph
 now
 ================================================================================

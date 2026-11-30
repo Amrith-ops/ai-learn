@@ -1,0 +1,20 @@
+from typing import Any
+from mcp.types import CallToolResult
+from udemy_learn.utils.mcp_registry import MCPRegistry
+from udemy_learn.langgraph_d16.state.state_graph import GraphState
+
+def create_tool_node(arguments : dict[str,Any] = None):
+    async def tool_node(state: GraphState) -> GraphState :
+        async with MCPRegistry().connect() as session:
+            tools = await session.discover_tools()
+            tool_name = state['action']
+            tool_result : CallToolResult = await session.call_tool(tool_name,arguments)
+            state['observations'].append(
+                {
+                    "action": state['action'],
+                    "observation": tool_result
+                }
+            )
+        return state
+    return tool_node
+

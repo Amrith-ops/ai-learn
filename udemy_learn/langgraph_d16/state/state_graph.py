@@ -8,6 +8,7 @@ class GraphState(TypedDict, total=False):
     current_task: str = ""
     observations: list[dict[str,str | int]]
     memory: list[dict[str,str | float | None]]
+    action: str
     results: list[str]
     finished: bool
     final_answer: str

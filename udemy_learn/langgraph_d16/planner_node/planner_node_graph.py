@@ -37,9 +37,11 @@ async def create_planner_node(
             model
 
         )
+        print(f"the planner agent returned tool name : {planner_agent_response}")
         tool_name, arguments, final_answer = _read_planner_decision(planner_agent_response, tools)
         if tool_name is not None:
             state["actions"].append(tool_name)
+            state["action"] = tool_name
         state['final_answer'] = final_answer
         state['finished'] = tool_name is None
 
