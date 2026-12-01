@@ -34,7 +34,7 @@ Actions performed:
 {json.dumps(agent_state.actions, indent=2)}
 
 Observations:
-{json.dumps(agent_state.observations, indent=2)}
+{json.dumps(agent_state.observations, indent=2, default=str)}
 
 Intermediate results:
 {json.dumps(agent_state.results, indent=2)}

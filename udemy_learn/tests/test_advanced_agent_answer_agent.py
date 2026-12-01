@@ -41,6 +41,13 @@ class AdvancedAgentAnswerAgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("provider unavailable", prompt)
         self.assertIn("clearly disclose", prompt)
 
+    def test_prompt_accepts_non_json_observation_values(self) -> None:
+        self.state.observations[0]["observation"] = object()
+
+        prompt = advanced_agent_answer_prompt(self.state)
+
+        self.assertIn("<object object at", prompt)
+
     async def test_returns_natural_language_reply_from_assistant(self) -> None:
         client = object()
         with patch(
