@@ -45,7 +45,11 @@ async def runner(user_request: str, client:Client, model:str):
                 if approval in {"yes", "no"}:
                     break
                 print("Please enter 'yes' or 'no'.")
-
+            # Resume the graph with the user's approval decision
+            """
+            The decision approval i.e True or False sent here will go to
+            interrupt node and will be stored in the state variable is_approved.
+            """
             result = await graph.ainvoke(
                 Command(resume=approval == "yes"),
                 config=config,

@@ -45,24 +45,29 @@ The current graph is built in `graph_workflow/build_graph_workflow.py`:
 flowchart TD
     START([START]) --> Planner[Planner]
 
-    Planner -->|finished = true| Answer[Answer]
-    Planner -->|tool selected| Approval{{Human approval<br/>interrupt}}
+    Planner --> PlannerRoute{routing_decision}
+    PlannerRoute -->|FINISH| Answer[Answer]
+    PlannerRoute -->|approval| Approval[Approval node<br/>interrupt]
 
-    Approval -->|approved| Tool[Execute tool]
-    Approval -->|rejected| Answer
+    Approval --> ApprovalRoute{routing_approval}
+    ApprovalRoute -->|approved| Tool[Execute tool]
+    ApprovalRoute -->|rejected| Answer
 
-    Tool -->|step limit reached| Answer
-    Tool -->|continue| Planner
+    Tool --> ToolRoute{routing_stop_continue}
+    ToolRoute -->|STOP: step limit reached| Answer
+    ToolRoute -->|continue| Planner
 
     Answer --> END([END])
 ```
 
-The planner either finishes and routes to the answer node, or proposes a tool
-call. The approval node pauses the graph and presents the tool name and
-arguments for a human decision. An approved call goes to the tool node; a
-rejected call goes directly to the answer node. After execution, the graph
-returns to the planner unless the step limit has been reached. The answer node
-then completes the graph.
+The diamonds represent the conditional-edge functions: `routing_decision`
+chooses whether planning is finished, `routing_approval` routes the human
+decision, and `routing_stop_continue` checks whether the step limit was reached.
+The approval node pauses the graph and presents the tool name and arguments for
+a human decision. An approved call goes to the tool node; a rejected call goes
+directly to the answer node. After execution, the graph returns to the planner
+unless the step limit has been reached. The answer node then completes the
+graph.
 
 The graph uses `InMemorySaver` as its checkpointer so it can retain state while
 paused for approval. Invocations must include a `thread_id` and reuse the same
