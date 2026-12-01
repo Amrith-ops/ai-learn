@@ -37,3 +37,34 @@ now
 5. While loop                           Graph cycle
 6. Break                                END
 
+## Graph workflow
+
+The current graph is built in `graph_workflow/build_graph_workflow.py`:
+
+```mermaid
+flowchart TD
+    START([START]) --> Planner[Planner]
+
+    Planner -->|finished = true| Answer[Answer]
+    Planner -->|tool selected| Approval{{Human approval<br/>interrupt}}
+
+    Approval -->|approved| Tool[Execute tool]
+    Approval -->|rejected| Answer
+
+    Tool -->|step limit reached| Answer
+    Tool -->|continue| Planner
+
+    Answer --> END([END])
+```
+
+The planner either finishes and routes to the answer node, or proposes a tool
+call. The approval node pauses the graph and presents the tool name and
+arguments for a human decision. An approved call goes to the tool node; a
+rejected call goes directly to the answer node. After execution, the graph
+returns to the planner unless the step limit has been reached. The answer node
+then completes the graph.
+
+The graph uses `InMemorySaver` as its checkpointer so it can retain state while
+paused for approval. Invocations must include a `thread_id` and reuse the same
+configuration when resuming the graph.
+
