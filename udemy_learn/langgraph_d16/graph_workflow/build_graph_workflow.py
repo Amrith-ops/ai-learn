@@ -5,11 +5,14 @@ from langgraph.graph import (
     START,
     END
 )
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import interrupt
 from udemy_learn.langgraph_d16.state.state_graph import GraphState
 from udemy_learn.langgraph_d16.planner_node.planner_node_graph import create_planner_node
 from udemy_learn.langgraph_d16.answer_node.answer_agent_node import create_answer_agent_node
-from udemy_learn.langgraph_d16.edges.routing_decision import routing_decision, routing_stop_continue
+from udemy_learn.langgraph_d16.edges.routing_decision import routing_decision, routing_stop_continue, routing_approval
 from udemy_learn.langgraph_d16.tool_node.Tool_Executor_Node import create_tool_node
+from udemy_learn.langgraph_d16.human_approval.approval_node import create_approval_node
 
 async def build_graph(tools: list[Tool],client: Client, model:str):
     # step 1: Create graph state
@@ -18,6 +21,7 @@ async def build_graph(tools: list[Tool],client: Client, model:str):
     # step 2: create planner node
     planner_node = await create_planner_node(client, model,tools)
     answer_node = create_answer_agent_node(client, model)
+    approval_node = create_approval_node
 
     # step 3: send graph state to planner node
 
@@ -31,25 +35,38 @@ async def build_graph(tools: list[Tool],client: Client, model:str):
         answer_node
     )
 
+    builder.add_node(
+        "approval",
+        approval_node
+    )
+
+    tool_node = create_tool_node()
+    
+    builder.add_node(
+            "tool",
+            tool_node
+        )
+
     builder.add_edge(
         START,"planner"
     )
 
     builder.add_conditional_edges(
-        "planner", routing_decision, {
-            "tool": "tool",
-            "FINISH": "answer"
+            "planner", routing_decision, {
+                "approval": "approval",
+                "FINISH": "answer"
+            }
+    )
+
+    builder.add_conditional_edges(
+        "approval", routing_approval, {
+            "approved": "tool",
+            "rejected": "answer"
         }
     )
 
     builder.add_edge("answer", END)
 
-    tool_node = create_tool_node()
-
-    builder.add_node(
-        "tool",
-        tool_node
-    )
 
     builder.add_conditional_edges(
         "tool",
@@ -62,6 +79,8 @@ async def build_graph(tools: list[Tool],client: Client, model:str):
     )
     builder.add_edge("answer",END)
 
-    return builder.compile()
+    checkpoint_saver = InMemorySaver()
+
+    return builder.compile(checkpointer=checkpoint_saver)
 
 

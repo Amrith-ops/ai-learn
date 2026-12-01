@@ -42,6 +42,7 @@ async def create_planner_node(
         if tool_name is not None:
             state["actions"].append(tool_name)
             state["action"] = tool_name
+            state["action_arguments"] = arguments
         state['final_answer'] = final_answer
         state['finished'] = tool_name is None
 
